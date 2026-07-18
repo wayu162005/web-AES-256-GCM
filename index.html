@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AES·256·GCM — Cipher Console</title>
+
+<link rel="stylesheet" href="https://pyscript.net/releases/2024.11.1/core.css">
+<script type="module" src="https://pyscript.net/releases/2024.11.1/core.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg-void:#0a0c0f;
+    --bg-panel:#12161b;
+    --bg-panel-raised:#171c22;
+    --bg-field:#0d1114;
+    --border:#232a32;
+    --border-bright:#333d47;
+    --text-hi:#ede9e0;
+    --text-mid:#9aa1a9;
+    --text-dim:#5c6570;
+    --amber:#ffb300;
+    --amber-soft:#c98a12;
+    --amber-glow:rgba(255,179,0,.35);
+    --cyan:#5ee6d0;
+    --red:#ff6b6b;
+    --font-mono:'JetBrains Mono',ui-monospace,monospace;
+    --font-body:'IBM Plex Sans Thai','IBM Plex Sans',sans-serif;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 90% 60% at 50% -10%, rgba(255,179,0,.06), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0px, rgba(255,255,255,.012) 1px, transparent 1px, transparent 3px),
+      var(--bg-void);
+    color:var(--text-hi);
+    font-family:var(--font-body);
+    min-height:100vh;
+    padding:32px 20px 80px;
+  }
+
+  .wrap{max-width:980px;margin:0 auto;}
+
+  /* ---------- header / instrument label ---------- */
+  header{
+    border:1px solid var(--border);
+    background:var(--bg-panel);
+    border-radius:6px;
+    padding:22px 26px;
+    margin-bottom:22px;
+    position:relative;
+    overflow:hidden;
+  }
+  header::before{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(90deg, transparent, var(--amber-glow), transparent);
+    opacity:.08;
+  }
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:11px;letter-spacing:.22em;
+    color:var(--amber-soft);
+    text-transform:uppercase;
+    margin-bottom:8px;
+  }
+  h1{
+    font-family:var(--font-mono);
+    font-weight:800;
+    font-size:clamp(26px,4vw,38px);
+    letter-spacing:.03em;
+    margin:0 0 8px;
+    color:var(--text-hi);
+    text-shadow:0 0 22px var(--amber-glow);
+  }
+  h1 .dim{color:var(--text-dim);font-weight:600;}
+  .sub{
+    color:var(--text-mid);
+    font-size:14.5px;
+    line-height:1.6;
+    max-width:640px;
+  }
+
+  /* ---------- panels ---------- */
+  .panel{
+    border:1px solid var(--border);
+    background:var(--bg-panel);
+    border-radius:6px;
+    padding:22px 24px;
+    margin-bottom:18px;
+    position:relative;
+  }
+  .panel::before, .panel::after{
+    content:"";
+    position:absolute;
+    width:10px;height:10px;
+    border-color:var(--border-bright);
+    top:8px;
+  }
+  .panel::before{left:8px;border-top:1.5px solid var(--border-bright);border-left:1.5px solid var(--border-bright);}
+  .panel::after{right:8px;border-top:1.5px solid var(--border-bright);border-right:1.5px solid var(--border-bright);}
+
+  .panel-title{
+    font-family:var(--font-mono);
+    font-size:12px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--amber);
+    margin:0 0 16px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .panel-title::after{
+    content:"";flex:1;height:1px;
+    background:linear-gradient(90deg,var(--border-bright),transparent);
+  }
+
+  .row{display:grid;gap:16px;}
+  @media(min-width:760px){ .row.cols-2{grid-template-columns:1fr 1fr;} }
+
+  label{
+    display:block;
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:.1em;
+    color:var(--text-mid);
+    text-transform:uppercase;
+    margin-bottom:6px;
+  }
+
+  textarea, input[type=text]{
+    width:100%;
+    background:var(--bg-field);
+    border:1px solid var(--border);
+    border-radius:4px;
+    color:var(--text-hi);
+    font-family:var(--font-mono);
+    font-size:13.5px;
+    padding:11px 12px;
+    resize:vertical;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  textarea:focus, input[type=text]:focus{
+    outline:none;
+    border-color:var(--amber-soft);
+    box-shadow:0 0 0 3px rgba(255,179,0,.12);
+  }
+  textarea{min-height:88px;line-height:1.5;font-family:var(--font-body);font-size:14px;}
+  input[readonly]{color:var(--cyan);}
+
+  .field{margin-bottom:14px;}
+  .field-with-copy{position:relative;}
+  .field-with-copy input{padding-right:64px;}
+  .copy-btn{
+    position:absolute;right:6px;top:26px;
+    background:var(--bg-panel-raised);
+    border:1px solid var(--border);
+    color:var(--text-mid);
+    font-family:var(--font-mono);
+    font-size:10px;letter-spacing:.08em;
+    padding:6px 9px;border-radius:3px;
+    cursor:pointer;
+  }
+  .copy-btn:hover{color:var(--amber);border-color:var(--amber-soft);}
+  .copy-btn:active{transform:translateY(1px);}
+
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;}
+  button.action{
+    font-family:var(--font-mono);
+    font-size:12.5px;letter-spacing:.08em;
+    text-transform:uppercase;
+    padding:11px 18px;
+    border-radius:4px;
+    cursor:pointer;
+    border:1px solid var(--border-bright);
+    background:var(--bg-panel-raised);
+    color:var(--text-hi);
+    transition:all .15s;
+  }
+  button.action:hover{border-color:var(--amber-soft);color:var(--amber);}
+  button.primary{
+    background:linear-gradient(180deg,#2a2013,var(--bg-panel-raised));
+    border-color:var(--amber-soft);
+    color:var(--amber);
+  }
+  button.primary:hover{
+    box-shadow:0 0 0 3px rgba(255,179,0,.12);
+  }
+  button.cyan{border-color:#2c5c54;color:var(--cyan);}
+  button.cyan:hover{box-shadow:0 0 0 3px rgba(94,230,208,.12);}
+  button.action:active{transform:translateY(1px);}
+
+  .status{
+    font-family:var(--font-mono);
+    font-size:12.5px;
+    margin-top:12px;
+    min-height:18px;
+    color:var(--text-mid);
+  }
+  .status-ok{color:var(--cyan);}
+  .status-error{color:var(--red);}
+  .status-warn{color:var(--amber);}
+
+  /* ---------- GCM anatomy bar (signature element) ---------- */
+  .anatomy-bar{
+    display:flex;width:100%;height:56px;
+    border-radius:4px;overflow:hidden;
+    border:1px solid var(--border-bright);
+    margin-top:4px;
+  }
+  .anatomy-seg{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-family:var(--font-mono);
+    font-size:10.5px;letter-spacing:.08em;
+    min-width:44px;
+    border-right:1px solid rgba(0,0,0,.35);
+    transition:flex-basis .3s ease;
+  }
+  .anatomy-seg:last-child{border-right:none;}
+  .seg-label{opacity:.85;}
+  .seg-bytes{font-weight:700;font-size:12px;margin-top:2px;}
+  .seg-nonce{background:#20303a;color:var(--cyan);}
+  .seg-ct{background:#2c2210;color:var(--amber);}
+  .seg-tag{background:#3a1f22;color:#ff9b9b;}
+  .anatomy-empty{
+    color:var(--text-dim);font-family:var(--font-mono);font-size:12.5px;
+    padding:18px 4px;text-align:center;border:1px dashed var(--border);border-radius:4px;
+  }
+  .anatomy-legend{
+    display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;
+    font-family:var(--font-mono);font-size:11px;color:var(--text-mid);
+  }
+  .anatomy-legend span{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:8px;height:8px;border-radius:2px;display:inline-block;}
+  .dot-nonce{background:var(--cyan);} .dot-ct{background:var(--amber);} .dot-tag{background:#ff9b9b;}
+
+  .plaintext-out{
+    background:var(--bg-field);
+    border:1px solid var(--border);
+    border-radius:4px;
+    padding:14px 16px;
+    font-family:var(--font-body);
+    font-size:14.5px;
+    min-height:52px;
+    white-space:pre-wrap;
+    word-break:break-word;
+    color:var(--text-hi);
+  }
+
+  .hint{font-size:12.5px;color:var(--text-dim);margin-top:10px;line-height:1.55;}
+  footer{
+    text-align:center;color:var(--text-dim);
+    font-family:var(--font-mono);font-size:11px;
+    letter-spacing:.08em;margin-top:26px;
+  }
+
+  /* ---------- loading overlay ---------- */
+  #loading-overlay{
+    position:fixed;inset:0;background:var(--bg-void);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    z-index:50;gap:14px;transition:opacity .4s ease;
+  }
+  .spinner{
+    width:34px;height:34px;border-radius:50%;
+    border:3px solid var(--border-bright);
+    border-top-color:var(--amber);
+    animation:spin 0.9s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #loading-overlay p{
+    font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;
+    color:var(--text-mid);text-transform:uppercase;
+  }
+</style>
+</head>
+<body>
+
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <p>Initializing cipher engine…</p>
+</div>
+
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Symmetric Cipher / Authenticated Encryption</div>
+    <h1>AES<span class="dim">·</span>256<span class="dim">·</span>GCM <span class="dim">console</span></h1>
+    <p class="sub">
+      พิมพ์ข้อความ แล้วเข้ารหัสด้วย AES-256-GCM ในเบราว์เซอร์ของคุณเอง (ทำงานฝั่ง client ทั้งหมดผ่าน Python/WebAssembly)
+      ระบบจะแสดง Key, Nonce (IV), Ciphertext และ Authentication Tag เป็น hex ให้ครบ พร้อมถอดรหัสกลับเพื่อยืนยันความถูกต้อง
+    </p>
+  </header>
+
+  <!-- ENCRYPT PANEL -->
+  <section class="panel">
+    <p class="panel-title">01 · Encrypt</p>
+
+    <div class="field">
+      <label for="plaintext-input">Plaintext</label>
+      <textarea id="plaintext-input" placeholder="พิมพ์ข้อความที่ต้องการเข้ารหัส…"></textarea>
+    </div>
+
+    <div class="field field-with-copy">
+      <label for="key-hex">Key — 256-bit (64 hex chars)</label>
+      <input type="text" id="key-hex" spellcheck="false">
+      <button class="copy-btn" onclick="copyField('key-hex')">COPY</button>
+    </div>
+
+    <div class="btn-row">
+      <button class="action" id="btn-genkey" py-click="gen_key">↻ Generate Key</button>
+      <button class="action primary" id="btn-encrypt" py-click="do_encrypt">Encrypt →</button>
+    </div>
+    <div class="status" id="status-encrypt"></div>
+  </section>
+
+  <!-- OUTPUT REGISTERS -->
+  <section class="panel">
+    <p class="panel-title">02 · Output Registers</p>
+    <div class="row cols-2">
+      <div class="field field-with-copy">
+        <label for="iv-hex">Nonce / IV — 96-bit</label>
+        <input type="text" id="iv-hex" readonly spellcheck="false">
+        <button class="copy-btn" onclick="copyField('iv-hex')">COPY</button>
+      </div>
+      <div class="field field-with-copy">
+        <label for="tag-hex">Authentication Tag — 128-bit</label>
+        <input type="text" id="tag-hex" readonly spellcheck="false">
+        <button class="copy-btn" onclick="copyField('tag-hex')">COPY</button>
+      </div>
+    </div>
+    <div class="field field-with-copy">
+      <label for="ct-hex">Ciphertext</label>
+      <input type="text" id="ct-hex" readonly spellcheck="false">
+      <button class="copy-btn" onclick="copyField('ct-hex')">COPY</button>
+    </div>
+
+    <p class="panel-title" style="margin-top:22px;">GCM Anatomy</p>
+    <div id="gcm-anatomy">
+      <div class="anatomy-empty">เข้ารหัสข้อความก่อน เพื่อดูสัดส่วนของ Nonce / Ciphertext / Tag</div>
+    </div>
+    <div class="anatomy-legend">
+      <span><i class="dot dot-nonce"></i> Nonce (ครั้งเดียวเท่านั้น ห้ามใช้ซ้ำกับคีย์เดิม)</span>
+      <span><i class="dot dot-ct"></i> Ciphertext (ความยาว = plaintext)</span>
+      <span><i class="dot dot-tag"></i> Tag (พิสูจน์ว่าไม่ถูกแก้ไข)</span>
+    </div>
+  </section>
+
+  <!-- DECRYPT PANEL -->
+  <section class="panel">
+    <p class="panel-title">03 · Decrypt &amp; Verify</p>
+    <p class="hint" style="margin-top:-8px;margin-bottom:16px;">
+      ช่องด้านล่างเติมค่ามาจากการเข้ารหัสล่าสุดโดยอัตโนมัติ — ลองแก้ไข hex ตัวใดตัวหนึ่งเพื่อดูว่า GCM ตรวจจับการแก้ไขข้อมูลได้อย่างไร
+    </p>
+    <div class="row cols-2">
+      <div class="field">
+        <label for="dec-key-hex">Key</label>
+        <input type="text" id="dec-key-hex" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="dec-iv-hex">Nonce / IV</label>
+        <input type="text" id="dec-iv-hex" spellcheck="false">
+      </div>
+    </div>
+    <div class="field">
+      <label for="dec-ct-hex">Ciphertext</label>
+      <input type="text" id="dec-ct-hex" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="dec-tag-hex">Authentication Tag</label>
+      <input type="text" id="dec-tag-hex" spellcheck="false">
+    </div>
+
+    <div class="btn-row">
+      <button class="action cyan" id="btn-decrypt" py-click="do_decrypt">Decrypt →</button>
+    </div>
+    <div class="status" id="dec-status"></div>
+
+    <div class="field" style="margin-top:14px;">
+      <label>Decrypted Plaintext</label>
+      <div class="plaintext-out" id="dec-plaintext-output"></div>
+    </div>
+  </section>
+
+  <footer>ทำงานทั้งหมดในเบราว์เซอร์ — ไม่มีข้อมูลถูกส่งออกไปที่เซิร์ฟเวอร์ใด ๆ</footer>
+</div>
+
+<py-config>
+packages = ["pycryptodome"]
+</py-config>
+
+<py-script>
+from pyscript import document
+import binascii
+from Crypto.Cipher import AES
+from Crypto.Random import get_random_bytes
+
+def hexs(b):
+    return binascii.hexlify(b).decode()
+
+def unhex(s):
+    s = s.strip().replace(" ", "").replace("\n", "")
+    if len(s) % 2 != 0:
+        raise ValueError("ความยาว hex ไม่ถูกต้อง")
+    return binascii.unhexlify(s)
+
+current_key = get_random_bytes(32)
+
+def set_status(el_id, text, kind=""):
+    el = document.getElementById(el_id)
+    el.textContent = text
+    el.className = "status" + (f" status-{kind}" if kind else "")
+
+def refresh_key_field():
+    document.getElementById("key-hex").value = hexs(current_key)
+
+def gen_key(event=None):
+    global current_key
+    current_key = get_random_bytes(32)
+    refresh_key_field()
+    set_status("status-encrypt", "✓ สร้างคีย์ใหม่แบบสุ่ม 256-bit แล้ว", "ok")
+
+def draw_gcm_anatomy(nonce_len, ct_len, tag_len):
+    total = max(nonce_len + ct_len + tag_len, 1)
+    n_pct = nonce_len / total * 100
+    c_pct = ct_len / total * 100
+    t_pct = tag_len / total * 100
+    html = (
+        '<div class="anatomy-bar">'
+        f'<div class="anatomy-seg seg-nonce" style="flex-basis:{n_pct}%">'
+        f'<span class="seg-label">NONCE</span><span class="seg-bytes">{nonce_len}B</span></div>'
+        f'<div class="anatomy-seg seg-ct" style="flex-basis:{c_pct}%">'
+        f'<span class="seg-label">CIPHERTEXT</span><span class="seg-bytes">{ct_len}B</span></div>'
+        f'<div class="anatomy-seg seg-tag" style="flex-basis:{t_pct}%">'
+        f'<span class="seg-label">TAG</span><span class="seg-bytes">{tag_len}B</span></div>'
+        '</div>'
+    )
+    document.getElementById("gcm-anatomy").innerHTML = html
+
+def do_encrypt(event=None):
+    global current_key
+    try:
+        key_hex = document.getElementById("key-hex").value.strip()
+        if key_hex:
+            key_bytes = unhex(key_hex)
+            if len(key_bytes) != 32:
+                set_status("status-encrypt", "⚠ คีย์ต้องมีความยาว 32 ไบต์ (64 ตัวอักษร hex) — สำหรับ AES-256", "warn")
+                return
+            current_key = key_bytes
+
+        plaintext = document.getElementById("plaintext-input").value
+        if not plaintext:
+            set_status("status-encrypt", "⚠ กรุณากรอกข้อความก่อนเข้ารหัส", "warn")
+            return
+
+        pt_bytes = plaintext.encode("utf-8")
+        nonce = get_random_bytes(12)
+        cipher = AES.new(current_key, AES.MODE_GCM, nonce=nonce)
+        ct, tag = cipher.encrypt_and_digest(pt_bytes)
+
+        document.getElementById("key-hex").value = hexs(current_key)
+        document.getElementById("iv-hex").value = hexs(nonce)
+        document.getElementById("ct-hex").value = hexs(ct)
+        document.getElementById("tag-hex").value = hexs(tag)
+
+        document.getElementById("dec-key-hex").value = hexs(current_key)
+        document.getElementById("dec-iv-hex").value = hexs(nonce)
+        document.getElementById("dec-ct-hex").value = hexs(ct)
+        document.getElementById("dec-tag-hex").value = hexs(tag)
+        document.getElementById("dec-plaintext-output").textContent = ""
+        set_status("dec-status", "")
+
+        draw_gcm_anatomy(len(nonce), len(ct), len(tag))
+        set_status("status-encrypt",
+                    f"✓ เข้ารหัสสำเร็จ — plaintext {len(pt_bytes)} ไบต์ → ciphertext {len(ct)} ไบต์",
+                    "ok")
+    except (binascii.Error, ValueError):
+        set_status("status-encrypt", "⚠ รูปแบบคีย์ hex ไม่ถูกต้อง", "warn")
+    except Exception as e:
+        set_status("status-encrypt", f"⚠ เกิดข้อผิดพลาด: {e}", "warn")
+
+def do_decrypt(event=None):
+    try:
+        key_bytes = unhex(document.getElementById("dec-key-hex").value)
+        iv_bytes = unhex(document.getElementById("dec-iv-hex").value)
+        ct_bytes = unhex(document.getElementById("dec-ct-hex").value)
+        tag_bytes = unhex(document.getElementById("dec-tag-hex").value)
+
+        if len(key_bytes) != 32:
+            set_status("dec-status", "⚠ คีย์ต้องยาว 32 ไบต์ (64 hex chars)", "warn")
+            return
+        if len(iv_bytes) != 12:
+            set_status("dec-status", "⚠ Nonce/IV ต้องยาว 12 ไบต์ (24 hex chars)", "warn")
+            return
+        if len(tag_bytes) != 16:
+            set_status("dec-status", "⚠ Tag ต้องยาว 16 ไบต์ (32 hex chars)", "warn")
+            return
+
+        cipher = AES.new(key_bytes, AES.MODE_GCM, nonce=iv_bytes)
+        pt = cipher.decrypt_and_verify(ct_bytes, tag_bytes)
+        document.getElementById("dec-plaintext-output").textContent = pt.decode("utf-8", errors="replace")
+        set_status("dec-status", "✓ Tag ตรงกัน — ข้อมูลถูกต้อง ไม่ถูกแก้ไข (authenticated)", "ok")
+    except (ValueError, KeyError):
+        document.getElementById("dec-plaintext-output").textContent = ""
+        set_status("dec-status", "✗ AUTHENTICATION FAILED — Tag ไม่ตรงกัน (ข้อมูล/คีย์/IV/Tag ถูกแก้ไขหรือไม่ถูกต้อง)", "error")
+    except (binascii.Error,):
+        set_status("dec-status", "⚠ รูปแบบ hex ไม่ถูกต้องในช่องใดช่องหนึ่ง", "warn")
+    except Exception as e:
+        set_status("dec-status", f"⚠ เกิดข้อผิดพลาด: {e}", "warn")
+
+refresh_key_field()
+</py-script>
+
+<script>
+  function copyField(id){
+    const el = document.getElementById(id);
+    if(!el || !el.value) return;
+    navigator.clipboard.writeText(el.value).then(()=>{
+      const btn = el.parentElement.querySelector('.copy-btn');
+      const original = btn.textContent;
+      btn.textContent = 'COPIED';
+      setTimeout(()=>{ btn.textContent = original; }, 1100);
+    });
+  }
+  document.addEventListener('py:ready', ()=>{
+    const overlay = document.getElementById('loading-overlay');
+    overlay.style.opacity = '0';
+    setTimeout(()=>{ overlay.style.display = 'none'; }, 400);
+  });
+</script>
+
+</body>
+</html>
